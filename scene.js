@@ -13,6 +13,57 @@ function levelSpeeds(level) {
 }
 
 class Scene {
+    
+    getRandomCherrySpawn() {
+        const candidates = [];
+
+        for (let row = 0; row < this.maze.rows; row++) {
+            for (let col = 0; col < this.maze.cols; col++) {
+
+                const tile = this.maze.map[row][col];
+
+            
+                if (
+                    tile === "#" ||
+                    tile === "-" ||
+                    tile === "G" ||
+                    tile === "P"
+                ) {
+                    continue;
+                }
+
+                const position = transformacoes.tileParaMundo(
+                    col,
+                    row,
+                    this.maze.cols,
+                    this.maze.rows,
+                    this.maze.tile
+                );
+
+                const distance = Math.hypot(
+                    position.x - this.player.x,
+                    position.z - this.player.z
+                );
+
+                if (distance < this.maze.tile * 2) {
+                    continue;
+             }
+
+                candidates.push(position);
+                }
+            }
+            if (candidates.length > 0) {
+            return candidates[
+                Math.floor(Math.random() * candidates.length)
+            ];
+        }
+
+        return {
+            x: this.player.x + this.maze.tile,
+            z: this.player.z
+        };
+ 
+    }
 
     constructor(canvas) {
 
@@ -66,18 +117,18 @@ class Scene {
         this.player.baseSpeed = MOVE_SPEED;
         this.player.powerSpeedMultiplier = this.speeds.power;
 
-        // Mantem a cereja perto do player e evita nascer sobre uma bolinha
-        //spawn da cereja vai ser alterado posteriormente 
-        const cherrySpawnCandidates = [
-            { x: this.player.x + TILE, z: this.player.z },
-            { x: this.player.x + TILE * 0.6, z: this.player.z }
-        ];
+        // Escolhe uma posição aleatória para a cereja
+        const cherrySpawn = this.getRandomCherrySpawn();
+        this.cherry = new Cherry(cherrySpawn);
+        
+        // Reposiciona a cereja em um local aleatório
+        const randomCherrySpawn = this.getRandomCherrySpawn();
 
-        const cherrySpawn = cherrySpawnCandidates.find(position =>
-            !this.maze.hasPelletAt(position.x, position.z)
+        this.cherry.object3D.position.set(
+            randomCherrySpawn.x,
+            0,
+            randomCherrySpawn.z
         );
-
-        this.cherry = new Cherry(cherrySpawn || cherrySpawnCandidates[1]);
 
         const ghostColors = [0xff0055, 0xff00ea, 0x00f7ff, 0xff7b00];
         this.ghosts = ghostColors.map((color, index) =>

@@ -60,6 +60,7 @@ class Ghost extends SceneObject {
         if (this.light) this.light.color.set(visualColor);
         if (this.glowSprite) this.glowSprite.material.color.set(visualColor);
         if (mode === "chase" || mode === "scatter") this.direction = { col: -this.direction.col, row: -this.direction.row };
+        this.updateFacing();
     }
 
     frighten(duration) {
@@ -68,6 +69,8 @@ class Ghost extends SceneObject {
         // Fantasmas que ainda estão saindo da casa ficam vulneráveis ao cruzar a porta.
         if (this.state === "leaving" && !this.wasEaten) {
             this.pendingFrightenDuration = duration;
+            this.direction = options[Math.floor(Math.random() * options.length)];
+            this.updateFacing();
             return;
         }
 
@@ -75,6 +78,7 @@ class Ghost extends SceneObject {
         this.frightDuration = duration;
         this.frightenedTime = duration;
         this.direction = { col: -this.direction.col, row: -this.direction.row };
+        this.updateFacing();
         this.decidedKey = null;
         if (duration > 0) this.setMode("frightened");
     }
@@ -109,6 +113,15 @@ class Ghost extends SceneObject {
         return playerTile;
     }
 
+    updateFacing() {
+        if (!this.direction) return;
+
+        this.object3D.rotation.y = Math.atan2(
+            -this.direction.col,
+            -this.direction.row
+        );
+    }
+
     chooseDirection(playerTile) {
         const tile = this.currentTile();
         const directions = [
@@ -137,6 +150,7 @@ class Ghost extends SceneObject {
             return da - db;
         });
         this.direction = options[0];
+        this.updateFacing();
     }
 
     updateTunnelState() {
@@ -314,6 +328,7 @@ class Ghost extends SceneObject {
             this.respawnTimer = Math.max(0, this.respawnTimer - dt);
             if (this.respawnTimer === 0) {
                 this.state = "leaving";
+                this.object3D.rotation.y = 0;
                 this.object3D.visible = true;
                 this.direction = { col: -1, row: 0 };
                 this.decidedKey = null;
@@ -357,6 +372,7 @@ class Ghost extends SceneObject {
             }
             this.object3D.position.x = this.x;
             this.object3D.position.z = this.z;
+            this.updateFacing();
             return;
         }
         if (this.state === "active" && ["chase", "scatter", "frightened"].includes(this.mode)) {
