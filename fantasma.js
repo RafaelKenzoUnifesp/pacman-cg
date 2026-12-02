@@ -51,14 +51,17 @@ class Ghost extends SceneObject {
         this.mode = mode;
         if (this.debug) console.debug(`[Ghost] ${this.name}: modo ${mode}`);
         const frightened = mode === "frightened";
-        const visualColor = frightened ? 0x1644ff : this.color;
+        const bodyColor = frightened ? this.frightenedCoreColor : this.coreColor;
+        const haloColor = frightened ? 0x1644ff : this.color;
         const emissiveColor = frightened ? 0x163cff : this.color;
-        this.modelMaterials.forEach(material => {
-            if (material.color) material.color.set(visualColor);
-            if (material.emissive) material.emissive.set(emissiveColor);
-        });
-        if (this.light) this.light.color.set(visualColor);
-        if (this.glowSprite) this.glowSprite.material.color.set(visualColor);
+        if (this.bodyMaterial) {
+            this.bodyMaterial.color.set(bodyColor);
+            this.bodyMaterial.emissive.set(emissiveColor);
+        }
+        if (this.ringMaterial) this.ringMaterial.color.set(bodyColor);
+        if (this.haloMaterial) this.haloMaterial.color.set(haloColor);
+        if (this.light) this.light.color.set(haloColor);
+        if (this.glowSprite) this.glowSprite.material.color.set(haloColor);
         if (mode === "chase" || mode === "scatter") this.direction = { col: -this.direction.col, row: -this.direction.row };
         this.updateFacing();
     }
@@ -69,8 +72,6 @@ class Ghost extends SceneObject {
         // Fantasmas que ainda estão saindo da casa ficam vulneráveis ao cruzar a porta.
         if (this.state === "leaving" && !this.wasEaten) {
             this.pendingFrightenDuration = duration;
-            this.direction = options[Math.floor(Math.random() * options.length)];
-            this.updateFacing();
             return;
         }
 
@@ -142,6 +143,7 @@ class Ghost extends SceneObject {
         if (!options.length) return;
         if (this.mode === "frightened") {
             this.direction = options[Math.floor(Math.random() * options.length)];
+            this.updateFacing();
             return;
         }
         options.sort((a, b) => {
@@ -173,6 +175,8 @@ class Ghost extends SceneObject {
 
     buildModel() {
         const coreColor = new THREE.Color(this.color).lerp(new THREE.Color(0xffffff), 0.35);
+        this.coreColor = coreColor;
+        this.frightenedCoreColor = new THREE.Color(0x4d79ff);
 
         const ghostMaps = TextureAssets.loadPBRSet("fantasma_cotton_jersey", {
             repeatX: 3,
@@ -219,6 +223,9 @@ class Ghost extends SceneObject {
             emissiveIntensity: 0.9,
             roughness: 0.1
         });
+        this.bodyMaterial = bodyMaterial;
+        this.haloMaterial = haloMaterial;
+        this.ringMaterial = ringMaterial;
         this.modelMaterials = [bodyMaterial, haloMaterial, ringMaterial];
 
         // Cúpula superior do corpo.
@@ -341,7 +348,7 @@ class Ghost extends SceneObject {
                 this.state = "leaving";
                 this.object3D.rotation.y = 0;
                 this.object3D.visible = true;
-                this.direction = { col: -1, row: 0 };
+                this.direction = { col: 0, row: -1 };
                 this.decidedKey = null;
             }
 
@@ -392,9 +399,10 @@ class Ghost extends SceneObject {
                 if (this.frightenedTime === 0) this.setMode(this.previousMode);
             }
             this.updateTunnelState();
-            const multiplier = this.inTunnel ? this.speedMultipliers.tunnel :
-                this.mode === "frightened" ? this.speedMultipliers.frightened : this.speedMultipliers.ghost;
-            const delta = this.baseSpeed * multiplier * dt;
+            const normalSpeed = this.speed > 0 ? this.speed : this.baseSpeed * this.speedMultipliers.ghost;
+            const effectiveSpeed = this.inTunnel ? this.baseSpeed * this.speedMultipliers.tunnel :
+                this.mode === "frightened" ? this.baseSpeed * this.speedMultipliers.frightened : normalSpeed;
+            const delta = effectiveSpeed * dt;
             const tile = this.currentTile();
             const center = this.tilePosition(tile.col, tile.row);
             const key = `${tile.col},${tile.row}`;

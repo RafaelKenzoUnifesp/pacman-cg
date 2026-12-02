@@ -4,62 +4,65 @@
 ![WebGL](https://img.shields.io/badge/Render-WebGL2-990000?style=flat-square&logo=webgl)
 ![JavaScript](https://img.shields.io/badge/Linguagem-JavaScript%20ES6-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 
-Releitura tridimensional em primeira pessoa (POV) do clássico jogo **Pac-Man**, desenvolvida com **Three.js** e **WebGL**. O projeto faz parte da avaliação prática da disciplina de Computação Gráfica, trazendo a navegação pelo labirinto com colisão geométrica contínua e sistema de dupla projeção simultânea (visão subjetiva e minimapa superior).
+Releitura tridimensional em primeira pessoa (POV) do clássico **Pac-Man**, desenvolvida com **Three.js** e **WebGL**. O projeto consolida todos os conceitos trabalhados na disciplina de Computação Gráfica: modelagem hierárquica por grafo de cena (`THREE.Group`), transformações geométricas 3D, dupla projeção perspectiva com múltiplos viewports (`scissor test`), iluminação dinâmica com neblina atmosférica, mapeamento UV com conjuntos de texturas PBR em PNG e mecânicas completas de jogo.
 
 > **Universidade Federal de São Paulo (UNIFESP)** — Instituto de Ciência e Tecnologia (ICT - SJC)  
-> **Unidade Curricular:** Computação Gráfica — Profa. Dra. Ana Luisa Dine Martins Lemos
+> **Unidade Curricular:** Computação Gráfica — Profa. Dra. Ana Luísa Dine Martins Lemos
 
 ---
 
 ## Sumário
 
-1. [Visão Geral do Projeto](#visão-geral-do-projeto)
+1. [Visão Geral e Mecânicas](#visão-geral-e-mecânicas)
 2. [Arquitetura e Estrutura de Arquivos](#arquitetura-e-estrutura-de-arquivos)
-3. [Sistema de Câmeras e Viewports](#sistema-de-câmeras-e-viewports)
+3. [Câmeras, Iluminação e Texturas PBR](#câmeras-iluminação-e-texturas-pbr)
 4. [Controles do Jogador](#controles-do-jogador)
 5. [Como Executar](#como-executar)
 6. [Integrantes do Grupo](#integrantes-do-grupo)
 
 ---
 
-## Visão Geral do Projeto
+## Visão Geral e Mecânicas
 
-O labirinto é construído a partir de uma matriz discreta de blocos (tilemap), replicando a geometria dos corredores do arcade original. Para a etapa inicial de modelagem e cena 3D (Entrega 02), o ambiente conta com:
+O labirinto tridimensional (`26 × 23` células, `TILE = 3`) é gerado proceduralmente a partir da matriz `MAZE_MAP`, combinando exploração em primeira pessoa com auxílio tático no minimapa superior:
 
-* **Paredes e Corredores:** Malhas tridimensionais posicionadas e escaladas de acordo com as coordenadas do mapa matricial, com realce de arestas (`EdgesGeometry`) para demarcação de profundidade.
-* **Itens do Cenário:** Posicionamento dos pontos normais (Pac-Dots) e pontos de poder (Power Pellets) em alturas coerentes nos corredores.
-* **Duplo Ponto de Vista:** Renderização em tela dividida usando tesouramento de viewport (`scissor test`), mantendo o enquadramento em primeira pessoa no centro e uma câmera ortogonal/perspectiva superior no canto.
-* **Tratamento de Colisão:** Verificação matemática contínua contra a caixa delimitadora das paredes, permitindo deslizamento suave ao longo dos cantos dos corredores.
+* **Coleta e Pontuação:** Pontos comuns (*Pac-Dots*, `10 pts`), esferas especiais (*Power Pellets*, `50 pts`) e cereja bônus em posição aleatória livre (`100 pts`). Coletar todos os pontos e esferas conclui a fase (`FASE CONCLUÍDA!`).
+* **Comportamento dos Fantasmas:** **Blinky**, **Pinky**, **Inky** e **Clyde** são liberados progressivamente pela fila da `GhostHouse` (por contagem de pontos coletados ou tempo de inatividade) e alternam entre fases de dispersão (`scatter`) e perseguição (`chase`), além da aceleração *Cruise Elroy* de Blinky no fim da partida.
+* **Modo Vulnerável (*Power Pellet*):** Ativa o estado `frightened` temporário — aumentando a velocidade do jogador e deixando os fantasmas azuis, mais lentos e com movimentação aleatória (piscando nos segundos finais). Capturá-los rende pontuação progressiva (`200 → 400 → 800 → 1600 pts`) e os envia de volta à casa central.
+* **Vida Única:** Qualquer contato com um fantasma ativo fora do modo vulnerável encerra imediatamente a partida (`GAME OVER`), podendo recomeçar com `F5`.
 
 ---
 
 ## Arquitetura e Estrutura de Arquivos
 
-Seguindo o padrão de projeto orientado a objetos adotado nas aulas práticas da disciplina, o código foi modularizado com responsabilidades bem definidas:
-
 ```text
 pacman-cg/
-├── index.html          # Ponto de entrada, canvas de desenho e importação dos scripts
-├── transformacoes.js   # Biblioteca de conversão matricial (tile <-> mundo) e vetores
-├── maze.js             # Matriz representativa do labirinto (MAZE_MAP)
-├── sceneObject.js      # Hierarquia de objetos de cena (SceneObject, Maze, Player)
-├── cereja.js           # Modelo 3D da cereja (teste inicial)
-├── fantama.js          # Classe Ghost: spawn, estados e cores 
-├── camera.js           # Configurações das câmeras (PovCamera e TopCamera)
-├── renderer.js         # Gerenciamento de viewports e chamadas de renderização WebGL
-├── scene.js            # Loop de animação (requestAnimationFrame) e escuta de eventos
-├── main.js             # Instanciação da cena encapsulada em escopo isolado (IIFE)
+├── index.html          # Ponto de entrada HTML, HUD e ordem de carregamento dos módulos
+├── transformacoes.js   # Conversão matricial (tile <-> mundo), vetores de direção e deslocamento
+├── texturas.js         # Módulo TextureAssets: carregamento PBR (.png) e ajuste UV (applyBoxUVScale)
+├── maze.js             # Matriz discreta do labirinto (MAZE_MAP 26x23)
+├── sceneObject.js      # Grafo de cena base (SceneObject), construção do Maze e classe Player
+├── ghostHouse.js       # Fila de liberação dos fantasmas por contador de dots e timer
+├── cereja.js           # Modelo hierárquico 3D da cereja bônus + marcador exclusivo na layer 1
+├── fantasma.js         # Modelo hierárquico 3D dos fantasmas, IA de navegação, estados e luzes
+├── camera.js           # Câmeras perspectivas: PovCamera (1ª pessoa) e TopCamera (minimapa)
+├── renderer.js         # Renderização multi-viewport com setViewport() e setScissor()
+├── gameplay.js         # Regras de coleta, pontuação, colisões, vitória e game over
+├── scene.js            # Orquestração da cena, iluminação, neblina e loop requestAnimationFrame
+├── main.js             # Inicialização encapsulada em IIFE
+├── texturas/           # 15 arquivos PNG 512x512 (5 conjuntos PBR: _diff, _normal e _rough)
 └── README.md           # Documentação técnica do projeto
 ```
 
 ---
 
-## Sistema de Câmeras e Viewports
+## Câmeras, Iluminação e Texturas PBR
 
-O motor gráfico utiliza duas instâncias de `THREE.PerspectiveCamera` renderizadas no mesmo canvas WebGL:
-
-1. **Câmera Subjetiva (POV):** Enquadrada na altura dos olhos do jogador (`y = 1.4`), acompanha a translação e a rotação angular (yaw) do personagem pelo corredor.
-2. **Câmera Superior (Top-down):** Posicionada acima do centro do labirinto com vetor *up* invertido (`0, 0, -1`), enquadrando a totalidade da arena. Um marcador direcional indica a posição exata e orientação do jogador exclusivamente nessa visão através de máscaras de camadas (`layers`).
+* **Duplo Ponto de Vista (`PerspectiveCamera`):**
+  1. **Câmera Subjetiva (`PovCamera`):** FOV `75°`, posicionada na altura dos olhos (`y = 1.4`), acompanhando posição e ângulo `yaw` do jogador.
+  2. **Câmera Superior (`TopCamera`):** FOV `50°` no canto superior direito com máscara de camada (`layers.enable(1)`) para exibir o sprite animado do Pac-Man, arestas do labirinto e marcador da cereja com vinheta de visibilidade local.
+* **Iluminação e Profundidade:** Combinação de `AmbientLight` tênue, `PointLight` ao redor do jogador, lanterna direcional `SpotLight` acoplada à visão POV, `PointLight` colorida em cada fantasma e atenuação atmosférica via `THREE.Fog` (*Depth Cueing*).
+* **Materiais e Mapeamento UV:** Cinco conjuntos de texturas PBR em PNG (`512 × 512`, mapas difuso, normal e rugosidade) aplicados a paredes, piso (`RepeatWrapping` `26 × 23`), porta da casa dos fantasmas (UV proporcional via `applyBoxUVScale`), fantasmas e cereja.
 
 ---
 
@@ -71,19 +74,24 @@ O motor gráfico utiliza duas instâncias de `THREE.PerspectiveCamera` renderiza
 | <kbd>S</kbd> ou <kbd>&darr;</kbd> | Mover para trás |
 | <kbd>A</kbd> ou <kbd>&larr;</kbd> | Girar câmera para a esquerda |
 | <kbd>D</kbd> ou <kbd>&rarr;</kbd> | Girar câmera para a direita |
+| <kbd>F5</kbd> | Reiniciar partida após Game Over ou Vitória |
 
 ---
 
 ## Como Executar
 
-Não é necessária a instalação de dependências locais (Node.js ou empacotadores):
+Como o WebGL restringe o carregamento de texturas locais `.png` via protocolo `file://` (política de CORS dos navegadores), execute o projeto por um servidor HTTP local simples:
 
-1. Clone o repositório ou faça o download dos arquivos:
+1. Acesse a pasta do projeto:
    ```bash
-   git clone https://github.com/RafaelKenzoUnifesp/pacman-cg.git
+   cd pacman-cg
    ```
-2. Abra o arquivo `index.html` em qualquer navegador web com suporte a WebGL2 (Google Chrome, Firefox, Edge).
-3. É necessária conexão com a internet apenas para o carregamento do Three.js via CDN.
+2. Inicie um servidor HTTP local (por exemplo, com Python 3):
+   ```bash
+   python -m http.server 8123 --bind 127.0.0.1
+   ```
+3. Abra `http://127.0.0.1:8123` em um navegador moderno com suporte a WebGL2 (Chrome, Edge ou Firefox).
+   *(É necessária conexão com a internet para carregar o `three.min.js` via CDN).*
 
 ---
 

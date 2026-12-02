@@ -15,14 +15,14 @@ function levelSpeeds(level) {
 class Scene {
     
     getRandomCherrySpawn() {
-        const candidates = [];
+        const freeCandidates = [];
+        const fallbackCandidates = [];
 
         for (let row = 0; row < this.maze.rows; row++) {
             for (let col = 0; col < this.maze.cols; col++) {
 
                 const tile = this.maze.map[row][col];
 
-            
                 if (
                     tile === "#" ||
                     tile === "-" ||
@@ -47,14 +47,21 @@ class Scene {
 
                 if (distance < this.maze.tile * 2) {
                     continue;
-             }
+                }
 
-                candidates.push(position);
+                fallbackCandidates.push(position);
+
+                if (!this.maze.hasPelletAt(position.x, position.z)) {
+                    freeCandidates.push(position);
                 }
             }
-            if (candidates.length > 0) {
-            return candidates[
-                Math.floor(Math.random() * candidates.length)
+        }
+
+        const pool = freeCandidates.length > 0 ? freeCandidates : fallbackCandidates;
+
+        if (pool.length > 0) {
+            return pool[
+                Math.floor(Math.random() * pool.length)
             ];
         }
 
@@ -62,7 +69,6 @@ class Scene {
             x: this.player.x + this.maze.tile,
             z: this.player.z
         };
- 
     }
 
     constructor(canvas) {
@@ -117,18 +123,9 @@ class Scene {
         this.player.baseSpeed = MOVE_SPEED;
         this.player.powerSpeedMultiplier = this.speeds.power;
 
-        // Escolhe uma posição aleatória para a cereja
+        // Escolhe uma posição aleatória livre de bolinhas para a cereja
         const cherrySpawn = this.getRandomCherrySpawn();
         this.cherry = new Cherry(cherrySpawn);
-        
-        // Reposiciona a cereja em um local aleatório
-        const randomCherrySpawn = this.getRandomCherrySpawn();
-
-        this.cherry.object3D.position.set(
-            randomCherrySpawn.x,
-            0,
-            randomCherrySpawn.z
-        );
 
         const ghostColors = [0xff0055, 0xff00ea, 0x00f7ff, 0xff7b00];
         this.ghosts = ghostColors.map((color, index) =>
@@ -262,6 +259,8 @@ class Scene {
             const ghost = this.ghosts.find(item => item.name === releasedGhost);
             if (ghost && ghost.state === "house") {
                 ghost.state = "leaving";
+                ghost.direction = { col: 0, row: -1 };
+                ghost.updateFacing();
                 if (this.debug) console.debug(`[GhostHouse] ${releasedGhost} começou a sair`);
             }
             if (!this.ghostHouse.queue.length) this.ghosts.find(item => item.name === "Blinky").elroyDisabled = false;
