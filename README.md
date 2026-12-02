@@ -39,6 +39,7 @@ O labirinto tridimensional (`26 × 23` células, `TILE = 3`) é gerado procedura
 pacman-cg/
 ├── index.html          # Ponto de entrada HTML, HUD e ordem de carregamento dos módulos
 ├── transformacoes.js   # Conversão matricial (tile <-> mundo), vetores de direção e deslocamento
+├── texturas_dados.js   # Espelho Base64 dos PNGs para fallback automático sem servidor (file://)
 ├── texturas.js         # Módulo TextureAssets: carregamento PBR (.png) e ajuste UV (applyBoxUVScale)
 ├── maze.js             # Matriz discreta do labirinto (MAZE_MAP 26x23)
 ├── sceneObject.js      # Grafo de cena base (SceneObject), construção do Maze e classe Player
@@ -74,24 +75,21 @@ pacman-cg/
 | <kbd>S</kbd> ou <kbd>&darr;</kbd> | Mover para trás |
 | <kbd>A</kbd> ou <kbd>&larr;</kbd> | Girar câmera para a esquerda |
 | <kbd>D</kbd> ou <kbd>&rarr;</kbd> | Girar câmera para a direita |
-| <kbd>F5</kbd> | Reiniciar partida após Game Over ou Vitória |
+| <kbd>R</kbd> ou <kbd>F5</kbd> | Reiniciar partida após Game Over ou Vitória |
 
 ---
 
 ## Como Executar
 
-Como o WebGL restringe o carregamento de texturas locais `.png` via protocolo `file://` (política de CORS dos navegadores), execute o projeto por um servidor HTTP local simples:
+O projeto funciona tanto abrindo diretamente o `index.html` no navegador (graças ao fallback Base64 automático em `texturas_dados.js` para contornar bloqueios de CORS em `file://`) quanto via servidor HTTP local carregando diretamente os arquivos `texturas/*.png`:
 
-1. Acesse a pasta do projeto:
+1. **Execução direta:** abra `index.html` em qualquer navegador moderno com suporte a WebGL2 (Chrome, Edge ou Firefox).
+2. **Ou via servidor HTTP local (recomendado):**
    ```bash
    cd pacman-cg
-   ```
-2. Inicie um servidor HTTP local (por exemplo, com Python 3):
-   ```bash
    python -m http.server 8123 --bind 127.0.0.1
    ```
-3. Abra `http://127.0.0.1:8123` em um navegador moderno com suporte a WebGL2 (Chrome, Edge ou Firefox).
-   *(É necessária conexão com a internet para carregar o `three.min.js` via CDN).*
+   E acesse `http://127.0.0.1:8123`. *(É necessária conexão com a internet para carregar o `three.min.js` via CDN).*
 
 ---
 

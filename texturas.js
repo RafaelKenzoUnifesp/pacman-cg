@@ -21,6 +21,45 @@ const TextureAssets = (() => {
         return texture;
     }
 
+    function resolveSource(key) {
+        const isFileProtocol = typeof window !== "undefined" &&
+            window.location &&
+            window.location.protocol === "file:";
+        const embedded = typeof TEXTURE_DATA_URIS !== "undefined" && TEXTURE_DATA_URIS[key];
+
+        if (isFileProtocol && embedded) {
+            return embedded;
+        }
+        return `texturas/${key}.png`;
+    }
+
+    function loadSingleMap(key, opts, isColor, onFallback = null) {
+        const embedded = typeof TEXTURE_DATA_URIS !== "undefined" && TEXTURE_DATA_URIS[key];
+        const tex = loader.load(
+            resolveSource(key),
+            (loaded) => {
+                configureTexture(loaded, { ...opts, isColor });
+                loaded.needsUpdate = true;
+            },
+            undefined,
+            () => {
+                if (embedded && typeof Image !== "undefined") {
+                    const img = new Image();
+                    img.onload = () => {
+                        tex.image = img;
+                        configureTexture(tex, { ...opts, isColor });
+                        tex.needsUpdate = true;
+                    };
+                    img.src = embedded;
+                } else if (onFallback) {
+                    onFallback(tex);
+                }
+            }
+        );
+        configureTexture(tex, { ...opts, isColor });
+        return tex;
+    }
+
     function loadPBRSet(baseName, {
         repeatX = 1,
         repeatY = 1,
@@ -28,44 +67,11 @@ const TextureAssets = (() => {
         onFallback = null
     } = {}) {
         const opts = { repeatX, repeatY, anisotropy };
-        const result = {
-            map: null,
-            normalMap: null,
-            roughnessMap: null
+        return {
+            map: loadSingleMap(`${baseName}_diff`, opts, true, onFallback),
+            normalMap: loadSingleMap(`${baseName}_normal`, opts, false),
+            roughnessMap: loadSingleMap(`${baseName}_rough`, opts, false)
         };
-
-        result.map = loader.load(
-            `texturas/${baseName}_diff.png`,
-            (tex) => {
-                configureTexture(tex, { ...opts, isColor: true });
-                tex.needsUpdate = true;
-            },
-            undefined,
-            () => {
-                result.map = onFallback ? onFallback() : null;
-            }
-        );
-        configureTexture(result.map, { ...opts, isColor: true });
-
-        result.normalMap = loader.load(
-            `texturas/${baseName}_normal.png`,
-            (tex) => {
-                configureTexture(tex, { ...opts, isColor: false });
-                tex.needsUpdate = true;
-            }
-        );
-        configureTexture(result.normalMap, { ...opts, isColor: false });
-
-        result.roughnessMap = loader.load(
-            `texturas/${baseName}_rough.png`,
-            (tex) => {
-                configureTexture(tex, { ...opts, isColor: false });
-                tex.needsUpdate = true;
-            }
-        );
-        configureTexture(result.roughnessMap, { ...opts, isColor: false });
-
-        return result;
     }
 
     // Escala as coordenadas UV das 6 faces de um BoxGeometry proporcionalmente

@@ -181,6 +181,17 @@ class Scene {
 
         document.addEventListener("keydown", (event) => {
 
+            if (
+                event.code === "KeyR" &&
+                !event.ctrlKey &&
+                !event.metaKey &&
+                this.gameplay &&
+                this.gameplay.finished
+            ) {
+                window.location.reload();
+                return;
+            }
+
             this.keys[event.code] = true;
 
             if (event.code.startsWith("Arrow")) {

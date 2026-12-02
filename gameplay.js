@@ -146,7 +146,7 @@ class Gameplay {
             this.hud.classList.add("game-over");
             this.hud.classList.remove("game-won");
             this.hud.innerHTML =
-                `GAME OVER<br>PONTUAÇÃO FINAL: ${this.score}<br>PRESSIONE F5 PARA RECOMEÇAR`;
+                `GAME OVER<br>PONTUAÇÃO FINAL: ${this.score}<br>PRESSIONE R OU F5 PARA RECOMEÇAR`;
             return;
         }
 
@@ -154,7 +154,7 @@ class Gameplay {
             this.hud.classList.add("game-won");
             this.hud.classList.remove("game-over");
             this.hud.innerHTML =
-                `FASE CONCLUÍDA!<br>PONTUAÇÃO FINAL: ${this.score}`;
+                `FASE CONCLUÍDA!<br>PONTUAÇÃO FINAL: ${this.score}<br>PRESSIONE R OU F5 PARA JOGAR NOVAMENTE`;
             return;
         }
 
